@@ -1,29 +1,20 @@
-name: Build and Push
+name: Validate Terraform
 
 on:
   push:
     branches: [main]
 
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build Docker image
-        run: docker compose build
-      - name: CI_encrypt
-        run: echo "Token is hidden, length is ${#CI_CD_BUILD}"
-        env:
-          CI_CD_BUILD: ${{ secrets.CI_CD_BUILD }}
-      - name: Scan image with Trivy
+      - name: Setup Tofu
         run: |
-          docker save $(docker images --format '{{.Repository}}:{{.Tag}}' | head -1) -o rdrf.tar
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
-          trivy image --input rdrf.tar --severity HIGH,CRITICAL --exit-code 1
-      - name: Login to Docker Hub
-        run: echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-      - name: Push to Docker Hub
-        run: |
-          docker images
-          docker tag $(docker images --format '{{.Repository}}:{{.Tag}}' | head -1) ${{ secrets.DOCKER_USERNAME }}/resumeTf:latest
-          docker push ${{ secrets.DOCKER_USERNAME }}/resumeTf:latest
+          curl -fsSL https://github.com/opentofu/opentofu/releases/download/v1.8.0/tofu_1.8.0_linux_amd64.zip -o tofu.zip
+          unzip tofu.zip
+          sudo mv tofu /usr/local/bin/
+      - name: Tofu Init
+        run: tofu init
+      - name: Tofu Validate
+        run: tofu validate
